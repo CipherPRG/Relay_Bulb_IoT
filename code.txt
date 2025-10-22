@@ -1,0 +1,206 @@
+#include<WiFi.h>
+#include<PubSubClient.h>
+#include <WiFiClientSecure.h>
+WiFiClientSecure wifiClient;
+PubSubClient mqttClient(wifiClient);
+int const RELAY_PINS[] = {18,19,32,33};
+int const NUM_BULBS = 4;
+int BULB_CHECK[NUM_BULBS];
+#define RELAY_ON LOW
+#define RELAY_OFF HIGH
+const char* SECRET_SSID = "Wokwi-GUEST"; 
+const char* SECRET_PASS = "";
+const char* SECRET_MQTT_BROKER = "f72e338fb3344dec9ea45173b191407e.s1.eu.hivemq.cloud";
+const char* SECRET_MQTT_USERNAME = "esp32-client";
+const char* SECRET_MQTT_PASSWORD = "OurIoTProject-1";
+const int   SECRET_MQTT_PORT = 8883;
+String newMqttCommand = "";
+void messageReceived(char* topic, byte* payload, unsigned int length) {
+  String message = "";
+  for (int i = 0; i < length; i++) {
+    message += (char)payload[i];
+  }
+  newMqttCommand = message; 
+  Serial.println(">>>> MQTT MESSAGE RECEIVED: " + message);
+}
+void setup()
+{
+  Serial.begin(115200);
+  mqttClient.setServer(SECRET_MQTT_BROKER, SECRET_MQTT_PORT);
+  WiFi.begin(SECRET_SSID, SECRET_PASS);
+  wifiClient.setInsecure();
+  mqttClient.setServer(SECRET_MQTT_BROKER, SECRET_MQTT_PORT);
+  mqttClient.setCallback(messageReceived);
+  while (WiFi.status() != WL_CONNECTED)
+  {
+    delay(500);
+    Serial.print(".");
+    Serial.println(WiFi.localIP());
+  }
+  while (!mqttClient.connected()) 
+  {
+    connectToMqtt();
+  }
+  Serial.println("To turn ON and OFF type in this format <BULB><NO> <ON/OFF>");
+  for(int i = 0;i < NUM_BULBS;i++)
+  {
+    pinMode(RELAY_PINS[i] , OUTPUT);
+    digitalWrite(RELAY_PINS[i] , RELAY_OFF);
+    BULB_CHECK[i] = RELAY_OFF;
+  }
+}
+void loop()
+{
+  mqttClient.loop();
+  String command = "";
+  if (newMqttCommand != "") 
+  {
+    command = newMqttCommand;
+    newMqttCommand = "";
+  }
+  else if(Serial.available() > 0)
+  {
+    String command = Serial.readStringUntil('\n');
+  }
+  if(command != "")
+  {
+    command.trim();
+    command.toUpperCase();
+    command.replace(" ", "");
+    if(command == "ALLON")
+    {
+      Serial.println("Turning all bulbs on ");
+      for (int i = 0; i < NUM_BULBS; i++)
+       {
+        digitalWrite(RELAY_PINS[i], RELAY_ON);
+        BULB_CHECK[i] = RELAY_ON;
+       }
+    }
+    else if(command == "ALLOFF")
+    {
+      Serial.println("Turning all bulbs OFF ");
+      for (int i = 0; i < NUM_BULBS; i++)
+       {
+        digitalWrite(RELAY_PINS[i], RELAY_OFF);
+        BULB_CHECK[i] = RELAY_OFF;
+       }
+    }
+    else if (command == "BULB1ON") 
+    {
+      if (BULB_CHECK[0] == RELAY_OFF) {
+        digitalWrite(RELAY_PINS[0], RELAY_ON);
+        BULB_CHECK[0] = RELAY_ON;
+        Serial.println("OK: BULB1 is now ON.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB1 is already ON.");
+      }
+    } 
+    else if (command == "BULB1OFF") 
+    {
+      if (BULB_CHECK[0] == RELAY_ON) {
+        digitalWrite(RELAY_PINS[0], RELAY_OFF);
+        BULB_CHECK[0] = RELAY_OFF;
+        Serial.println("OK: BULB1 is now OFF.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB1 is already OFF.");
+      }
+    } 
+    else if (command == "BULB2ON") 
+    {
+      if (BULB_CHECK[1] == RELAY_OFF) 
+      {
+        digitalWrite(RELAY_PINS[1], RELAY_ON);
+        BULB_CHECK[1] = RELAY_ON;
+        Serial.println("OK: BULB2 is now ON.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB2 is already ON.");
+      }
+    } 
+    else if (command == "BULB2OFF") 
+    {
+      if (BULB_CHECK[1] == RELAY_ON) {
+        digitalWrite(RELAY_PINS[1], RELAY_OFF);
+        BULB_CHECK[1] = RELAY_OFF;
+        Serial.println("OK: BULB2 is now OFF.");
+      }
+      else 
+      {
+        Serial.println("INFO: BULB2 is already OFF.");
+      }
+    } 
+    else if (command == "BULB3ON") 
+    {
+      if (BULB_CHECK[2] == RELAY_OFF) {
+        digitalWrite(RELAY_PINS[2], RELAY_ON);
+        BULB_CHECK[2] = RELAY_ON;
+        Serial.println("OK: BULB3 is now ON.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB3 is already ON.");
+      }
+    } 
+    else if (command == "BULB3OFF") 
+    {
+      if (BULB_CHECK[2] == RELAY_ON) 
+      {
+        digitalWrite(RELAY_PINS[2], RELAY_OFF);
+        BULB_CHECK[2] = RELAY_OFF;
+        Serial.println("OK: BULB3 is now OFF.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB3 is already OFF.");
+      }
+    } 
+    else if (command == "BULB4ON")
+     {
+      if (BULB_CHECK[3] == RELAY_OFF)
+       {
+        digitalWrite(RELAY_PINS[3], RELAY_ON);
+        BULB_CHECK[3] = RELAY_ON;
+        Serial.println("OK: BULB4 is now ON.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB4 is already ON.");
+      }
+    } 
+    else if (command == "BULB4OFF") 
+    {
+      if (BULB_CHECK[3] == RELAY_ON) 
+      {
+        digitalWrite(RELAY_PINS[3], RELAY_OFF);
+        BULB_CHECK[3] = RELAY_OFF;
+        Serial.println("OK: BULB4 is now OFF.");
+      } 
+      else 
+      {
+        Serial.println("INFO: BULB4 is already OFF.");
+      }
+    } 
+    else 
+    {
+      Serial.println("ERROR: Unknown command.");
+    }
+  }
+}
+void connectToMqtt() {
+  Serial.print("Attempting MQTT connection...");
+  if (mqttClient.connect("esp32-client-123", SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD)) {
+    Serial.println("connected!");
+     mqttClient.subscribe("esp32/command");
+  }
+  else {
+    Serial.print("failed, rc=");
+    Serial.print(mqttClient.state());
+    Serial.println(" try again in 5 seconds");
+    delay(5000);
+  }
+} 
