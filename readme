@@ -1,0 +1,138 @@
+ESP32 MQTT Relay Control System (Wokwi Simulation)
+
+
+Project Overview
+
+This project implements a dual-interface (Serial and MQTT) remote control system for four independent high-power relays using an ESP32 microcontroller. The entire system is prototyped and tested within the Wokwi online simulation environment, demonstrating secure and reliable communication with a HiveMQ Cloud MQTT broker.
+
+The system allows a user to turn virtual "bulbs" (represented by the relays) ON or OFF using text commands sent either locally via the USB serial connection or remotely over the internet via MQTT messages.
+
+Features
+
+Remote Control: Control up to 4 relays using MQTT commands from any compatible client (e.g., HiveMQ Web Client).
+
+Local Control: Control relays via direct commands sent through the Arduino Serial Monitor.
+
+Secure Communication: Utilizes MQTT over TLS (MQTTS) on port 8883 for encrypted communication with the HiveMQ Cloud broker.
+
+Resilient Connectivity: Includes self-healing logic to automatically monitor and re-establish Wi-Fi and MQTT connections if they drop.
+
+State Management: Keeps track of the current state (ON/OFF) of each relay and provides feedback if a command is redundant (e.g., trying to turn ON a bulb that is already ON).
+
+Dual Command Interface: Accepts commands seamlessly from both the Serial port and the designated MQTT topic (esp32/command).
+
+Asynchronous MQTT Handling: Uses a callback function (messageReceived) to process incoming MQTT messages without blocking the main program loop.
+
+Simulation-Based: Fully functional within the Wokwi simulator, requiring no physical hardware for testing.
+
+System Architecture
+
+The system follows a standard hub-and-spoke IoT architecture:
+
+Broker (Hub): A HiveMQ Cloud instance acts as the central MQTT broker, responsible for receiving messages from publishers and routing them to appropriate subscribers.
+
+ESP32 Client (Spoke): The ESP32 firmware running in Wokwi acts as an MQTT client. It connects securely to the HiveMQ broker, subscribes to the esp32/command topic, and controls the relays based on received messages. It also listens for local commands via the Serial interface.
+
+Control Client (Spoke): Any MQTT client (e.g., the HiveMQ Web Client) can connect to the broker and publish command messages to the esp32/command topic to control the ESP32.
+
+Hardware Setup (Wokwi Simulation)
+
+The virtual circuit consists of the following components connected on a breadboard(s):
+
+1 x ESP32 DevKitC V1
+
+4 x 5V Relay Modules
+
+4 x LEDs (as local indicators)
+
+4 x 220Ω Resistors (for LEDs)
+
+Jumper Wires
+
+Connections:
+
+ESP32 Power: 3V3 and GND pins connected to the breadboard power rails. Jumper wires connect the top and bottom power rails if using a single large breadboard.
+
+Relay Module Power: Each relay's VCC pin connects to the 3V3 rail, and GND connects to the GND rail.
+
+Relay Module Signal: The IN pin of each relay connects to a specific GPIO pin on the ESP32, as defined in the RELAY_PINS array in the code (Pins 18, 19, 32, 33).
+
+Indicator LEDs: Each LED is connected in series with a 220Ω resistor between the corresponding relay's GPIO pin and GND. The anode (longer leg) connects to the resistor/GPIO pin, and the cathode (shorter leg) connects to GND.
+
+High-Voltage Side (Conceptual): Although not fully simulated, the COM terminal of each relay would connect to the AC Live wire, and the NC (Normally Closed) terminal would connect to the load (e.g., light bulb). (Note: The current firmware implements inverting logic due to the use of NC terminals).
+
+Software, Tools, and Services
+
+Simulation Environment: Wokwi
+
+Cloud MQTT Broker: HiveMQ Cloud (Free tier)
+
+Firmware Language: C++ (Arduino Framework)
+
+Core Libraries:
+
+WiFi.h: For ESP32 Wi-Fi connectivity.
+
+WiFiClientSecure.h: For establishing secure TLS connections.
+
+PubSubClient.h: For MQTT client functionality (must be added via Wokwi Library Manager).
+
+Firmware (sketch.ino)
+
+The firmware is structured as follows:
+
+Includes & Definitions: Includes necessary libraries, defines hardware pins (RELAY_PINS), state variables (BULB_CHECK), and command aliases (RELAY_ON, RELAY_OFF).
+
+Configuration: Stores Wi-Fi and HiveMQ credentials (SECRET_... variables).
+
+Global Objects: Instantiates the WiFiClientSecure and PubSubClient objects.
+
+messageReceived(): The MQTT callback function. It receives incoming messages, writes them to the newMqttCommand variable ("post-it note"), and prints a confirmation.
+
+setup(): Initializes Serial communication, configures relay pins, connects to Wi-Fi, configures the MQTT client (server address, callback), and establishes the initial connection to HiveMQ.
+
+loop(): The main program loop. It performs three key tasks repeatedly:
+
+Checks the MQTT connection status and attempts reconnection if necessary.
+
+Calls mqttClient.loop() to allow the MQTT client to process background tasks.
+
+Checks for commands: first from the MQTT "post-it note" (newMqttCommand), then from the Serial port (Serial.available()).
+
+If a command is found, it processes it using an if/else if ladder to control the appropriate relay(s) and update the state check array (BULB_CHECK).
+
+connectToMqtt(): A helper function containing the logic to connect to the MQTT broker and subscribe to the esp32/command topic.
+
+Usage
+
+Prerequisites:
+
+A HiveMQ Cloud account and cluster set up.
+
+Credentials (Username/Password) created for the cluster.
+
+The sketch.ino code updated with your specific HiveMQ Broker Hostname, Username, and Password in the "Configuration Dossier" section.
+
+Running the Simulation:
+
+Open the project in Wokwi.
+
+Ensure PubSubClient is added via the Library Manager.
+
+Start the simulation.
+
+Observe the Serial Monitor output to confirm successful Wi-Fi and MQTT connection.
+
+Sending Commands:
+
+Via Serial Monitor: Type a valid command (e.g., BULB1ON, ALLOFF) into the Wokwi Serial Monitor input box and press Enter.
+
+Via MQTT:
+
+Connect any MQTT client (like the HiveMQ Web Client) to your HiveMQ broker using your credentials (use the WebSocket Port 8884 for the web client).
+
+Publish a message to the topic esp32/command.
+
+The message payload should be a valid command string (e.g., BULB1ON, ALLOFF).
+
+Valid Commands: ALLON, ALLOFF, BULB1ON, BULB1OFF, BULB2ON, BULB2OFF, BULB3ON, BULB3OFF, BULB4ON,
